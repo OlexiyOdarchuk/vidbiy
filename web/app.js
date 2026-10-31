@@ -111,6 +111,13 @@ function nextSchedule(now = new Date()) {
 
 const findAlarm = (id) => settings.alarms.find((a) => a.id === id);
 const alarmRegion = (alarm) => alarm?.place || settings.region;
+const alarmAt = (alarm) => (alarm.enabled ? nextAlarmAt(alarm) : 0);
+
+/** Каже, коли дзвонитиме будильник. Зміна місця чи правил не переносить спрацювання ([before]), тож тоді мовчить. */
+function announceAlarm(alarm, before = 0) {
+  const at = alarmAt(alarm);
+  if (at && at !== before) toast(`Будильник спрацює через ${describeUntil(at)}`);
+}
 
 function describeDays(days) {
   if (days === 0) return "Один раз";
@@ -128,6 +135,15 @@ function describeWhen(at) {
   const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 86_400_000);
   const day = diff === 0 ? "сьогодні" : diff === 1 ? "завтра" : IN_DAY[(d.getDay() + 6) % 7];
   return `${day} о ${hhmm(d)}`;
+}
+
+/** Скільки лишилося, з округленням угору до хвилини: «30 хв», «8 год 30 хв», «2 дні 5 год». */
+function describeUntil(at, now = Date.now()) {
+  const total = Math.ceil((at - now) / 60_000);
+  const days = Math.floor(total / (24 * 60));
+  const rest = total % (24 * 60);
+  const dayWord = days === 1 ? "день" : days <= 4 ? "дні" : "днів";
+  return [days ? `${days} ${dayWord}` : "", rest ? formatDuration(rest) : ""].filter(Boolean).join(" ");
 }
 
 function nextOccurrence(minutes) {
@@ -1126,7 +1142,7 @@ function renderAlarmEdit(idle) {
   if (!a) return;
   $("alarm-switch").checked = a.enabled;
   if (document.activeElement !== $("alarm-time")) $("alarm-time").value = fmtMinutes(a.minutes);
-  const at = a.enabled ? nextAlarmAt(a) : 0;
+  const at = alarmAt(a);
   $("alarm-next").textContent = at ? `Спрацює ${describeWhen(at)}` : "Будильник вимкнено";
   $("alarm-days").innerHTML = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
     .map((d, i) => `<button data-bit="${1 << i}" class="${a.days & (1 << i) ? "on" : ""}"${idle ? "" : " disabled"}>${d}</button>`)
@@ -1156,9 +1172,11 @@ function renderAlarmEdit(idle) {
 function updateAlarm(patch) {
   const a = findAlarm(editingAlarm);
   if (!a) return;
+  const before = alarmAt(a);
   Object.assign(a, patch);
   saveSettings();
   render();
+  announceAlarm(a, before);
 }
 
 // ---------- Правила нічної тривоги ----------
@@ -1520,6 +1538,7 @@ $("schedule-card-switch").addEventListener("change", (e) => {
   }
   saveSettings();
   render();
+  if (e.target.checked) announceAlarm(settings.alarms[0]);
 });
 $("alarm-list").addEventListener("click", (e) => {
   const open = e.target.closest("[data-open]");
@@ -1531,12 +1550,15 @@ $("alarm-list").addEventListener("change", (e) => {
   a.enabled = e.target.checked;
   saveSettings();
   render();
+  announceAlarm(a);
 });
 $("alarm-add").addEventListener("click", () => {
   const id = Math.max(0, ...settings.alarms.map((a) => a.id)) + 1;
-  settings.alarms.push(newAlarm(id));
+  const alarm = newAlarm(id);
+  settings.alarms.push(alarm);
   saveSettings();
   openAlarm(id);
+  announceAlarm(alarm);
 });
 $("alarm-switch").addEventListener("change", (e) => updateAlarm({ enabled: e.target.checked }));
 $("alarm-time").addEventListener("change", (e) => {
