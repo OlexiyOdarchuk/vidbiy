@@ -64,7 +64,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-class SettingsState(val prefs: Prefs, private val onScheduleChange: () -> Unit = {}) {
+class SettingsState(
+    val prefs: Prefs,
+    private val onAlarmSet: (Long) -> Unit = {},
+    private val onScheduleChange: () -> Unit = {},
+) {
     var region by mutableStateOf(prefs.region)
         private set
     var cutoff by mutableIntStateOf(prefs.cutoffMinutes)
@@ -89,8 +93,11 @@ class SettingsState(val prefs: Prefs, private val onScheduleChange: () -> Unit =
     fun newAlarm() = Alarm(id = (alarms.maxOfOrNull { it.id } ?: 0) + 1)
 
     fun saveAlarm(alarm: Alarm) {
+        val before = alarms.firstOrNull { it.id == alarm.id }?.let { AlarmScheduler.nextTrigger(it) }
         prefs.alarms = if (alarms.any { it.id == alarm.id }) alarms.map { if (it.id == alarm.id) alarm else it } else alarms + alarm
         scheduleChanged()
+        // Зміна місця чи правил не переносить спрацювання, тож про час нагадувати нема чого.
+        AlarmScheduler.nextTrigger(alarm)?.takeIf { it != before }?.let { onAlarmSet(it.toInstant().toEpochMilli()) }
     }
 
     fun deleteAlarm(id: Int) {
@@ -108,6 +115,7 @@ class SettingsState(val prefs: Prefs, private val onScheduleChange: () -> Unit =
         }
         if (!enabled) prefs.shiftAt = 0
         scheduleChanged()
+        if (enabled) nextAlarm?.let(onAlarmSet)
     }
 
     fun newRuleId() = (nightRules.maxOfOrNull { it.id } ?: 0) + 1

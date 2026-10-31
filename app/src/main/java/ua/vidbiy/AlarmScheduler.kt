@@ -132,6 +132,22 @@ object AlarmScheduler {
     fun describeNext(prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): String? =
         next(prefs, now)?.let { describeAt(it.first, now) }
 
+    /** Скільки лишилося, з округленням угору до хвилини: «30 хв», «8 год 30 хв», «2 дні 5 год». */
+    fun describeUntil(at: Long, now: Long = System.currentTimeMillis()): String {
+        val total = ((at - now + 59_999) / 60_000).toInt()
+        val days = total / (24 * 60)
+        val rest = total % (24 * 60)
+        val dayWord = when (days) {
+            1 -> "день"
+            in 2..4 -> "дні"
+            else -> "днів"
+        }
+        return listOfNotNull(
+            "$days $dayWord".takeIf { days > 0 },
+            NightRules.formatDuration(rest).takeIf { rest > 0 },
+        ).joinToString(" ")
+    }
+
     private fun inDay(day: DayOfWeek) = when (day) {
         DayOfWeek.MONDAY -> "у понеділок"
         DayOfWeek.TUESDAY -> "у вівторок"

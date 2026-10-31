@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { permissions = readPermissions() }
 
     private lateinit var settings: SettingsState
+    private var alarmToast: Toast? = null
 
     private val systemSoundPicker =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -66,13 +68,20 @@ class MainActivity : ComponentActivity() {
             settings.setCustomSound(uri.toString(), name)
         }
 
+    /** Попереднє повідомлення прибираємо, інакше кілька швидких змін покажуть застарілий час. */
+    private fun showAlarmSet(at: Long) {
+        alarmToast?.cancel()
+        alarmToast = Toast.makeText(this, "Будильник спрацює через ${AlarmScheduler.describeUntil(at)}", Toast.LENGTH_LONG)
+            .also { it.show() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         Notifications.createChannels(this)
         RegionTreeRepo.init(this)
         val prefs = Prefs(this)
-        settings = SettingsState(prefs) { AlarmScheduler.schedule(this) }
+        settings = SettingsState(prefs, onAlarmSet = ::showAlarmSet) { AlarmScheduler.schedule(this) }
         // Будильник за розкладом міг загубитися (примусова зупинка програми) — ставимо заново.
         AlarmScheduler.schedule(this)
 
