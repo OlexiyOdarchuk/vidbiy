@@ -69,7 +69,7 @@ fun rulesCount(n: Int): String {
     return "$n $word"
 }
 
-/** Картка на головному екрані: найближчий будильник і перемикач усіх. */
+/** Картка на головному екрані: найближчий будильник і загальний перемикач. */
 @Composable
 fun ScheduleCard(settings: SettingsState, onOpen: () -> Unit) {
     val next = settings.nextAlarm

@@ -12,8 +12,8 @@ android {
         applicationId = "ua.vidbiy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.8"
+        versionCode = 12
+        versionName = "1.8.1"
     }
 
     buildTypes {

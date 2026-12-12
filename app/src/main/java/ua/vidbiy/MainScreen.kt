@@ -106,12 +106,12 @@ class SettingsState(
         scheduleChanged()
     }
 
-    /** Перемикач на головному екрані: вмикає чи вимикає всі будильники на час. */
+    /** Перемикач на головному екрані: вимикає всі будильники на час або повертає ввімкнені востаннє. */
     fun setAlarmsEnabled(enabled: Boolean) {
         prefs.alarms = when {
             !enabled -> alarms.map { it.copy(enabled = false) }
             alarms.isEmpty() -> listOf(newAlarm())
-            else -> alarms.map { it.copy(enabled = true) }
+            else -> switchOn(alarms, prefs.lastEnabledIds)
         }
         if (!enabled) prefs.shiftAt = 0
         scheduleChanged()

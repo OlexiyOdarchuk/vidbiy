@@ -17,6 +17,15 @@ data class Alarm(
     val place: Region? = null,
 )
 
+/**
+ * Увімкнення перемикачем на головному екрані: повертає ті будильники, що були ввімкнені востаннє ([lastOn]),
+ * а якщо таких уже немає — вмикає лише найновіший. Решта списку не змінюється.
+ */
+fun switchOn(alarms: List<Alarm>, lastOn: Collection<Int>): List<Alarm> {
+    val ids = alarms.map { it.id }.filter { it in lastOn }.ifEmpty { listOfNotNull(alarms.maxOfOrNull { it.id }) }
+    return alarms.map { if (it.id in ids) it.copy(enabled = true) else it }
+}
+
 enum class RuleAction { AT, LATER, SKIP }
 
 /**

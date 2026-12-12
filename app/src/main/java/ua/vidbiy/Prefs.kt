@@ -63,7 +63,16 @@ class Prefs(context: Context) {
                 days = sp.getInt("schedule_days", AlarmScheduler.WEEKDAYS),
             )
         )
-        set(value) { sp.edit().putString("alarms", AlarmsJson.write(value)).commit() }
+        set(value) {
+            val on = value.filter { it.enabled }.ifEmpty { alarms.filter { it.enabled } }
+            val edit = sp.edit().putString("alarms", AlarmsJson.write(value))
+            if (on.isNotEmpty()) edit.putString("alarms_last_on", on.joinToString(",") { it.id.toString() })
+            edit.commit()
+        }
+
+    /** Які будильники були ввімкнені востаннє, перш ніж вимкнулися всі. */
+    val lastEnabledIds: List<Int>
+        get() = sp.getString("alarms_last_on", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }
 
     var nightRules: List<NightRule>
         get() = AlarmsJson.rules(sp.getString("night_rules", null)) ?: emptyList()
